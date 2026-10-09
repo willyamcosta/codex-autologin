@@ -1,0 +1,13 @@
+# Binaries and build artifacts
+bin/
+result
+result-*
+/codex-autologin
+
+# Environment and secrets
+.env
+*.session.json
+
+# Tooling and caches
+.direnv/
+.cache/
