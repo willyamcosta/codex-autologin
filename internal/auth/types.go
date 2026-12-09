@@ -8,11 +8,12 @@ import (
 type ChallengeKind string
 
 const (
-	ChallengeEmail       ChallengeKind = "email"
-	ChallengePassword    ChallengeKind = "password"
-	ChallengeEmailOTP    ChallengeKind = "email_otp"
-	ChallengeTOTP        ChallengeKind = "totp"
-	ChallengeUnsupported ChallengeKind = "unsupported"
+	ChallengeEmail         ChallengeKind = "email"
+	ChallengePassword      ChallengeKind = "password"
+	ChallengePasswordReset ChallengeKind = "password_reset"
+	ChallengeEmailOTP      ChallengeKind = "email_otp"
+	ChallengeTOTP          ChallengeKind = "totp"
+	ChallengeUnsupported   ChallengeKind = "unsupported"
 )
 
 type ChallengeInput string
@@ -26,11 +27,12 @@ const (
 )
 
 type Credentials struct {
-	Email      string
-	Password   string
-	TOTPSecret string
-	Code       string
-	Workspace  string
+	Email       string
+	Password    string
+	TOTPSecret  string
+	Code        string
+	Workspace   string
+	AddPassword bool
 }
 
 type Challenge struct {

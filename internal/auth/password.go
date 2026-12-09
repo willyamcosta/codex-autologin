@@ -199,6 +199,7 @@ const (
 	continuationPassword
 	continuationEmailOTP
 	continuationTOTP
+	continuationPasswordReset
 	continuationChooseAccount
 	continuationUnsupported
 )
@@ -243,6 +244,9 @@ func classifyAuthLanding(resp *http.Response, body []byte, authOrigin string) (c
 	if mfaChallengePage(reqURL, authOrigin) {
 		return continuationLanding{kind: continuationTOTP, url: reqURL}, nil
 	}
+	if passwordResetPage(reqURL, authOrigin) {
+		return continuationLanding{kind: continuationPasswordReset, url: reqURL}, nil
+	}
 	if passwordPage(reqURL, authOrigin) {
 		return continuationLanding{kind: continuationPassword, url: reqURL}, nil
 	}
@@ -253,6 +257,14 @@ func classifyAuthLanding(resp *http.Response, body []byte, authOrigin string) (c
 		return continuationLanding{}, err
 	}
 	return continuationLanding{kind: continuationUnsupported, url: reqURL, body: body}, nil
+}
+
+func passwordResetPage(target *url.URL, authOrigin string) bool {
+	if target == nil || !sameOrigin(target.String(), authOrigin) {
+		return false
+	}
+	p := strings.TrimSuffix(target.EscapedPath(), "/")
+	return p == "/reset-password/new-password" || p == "/password-reset/new-password"
 }
 
 func emailLoginPage(target *url.URL, authOrigin string) bool {

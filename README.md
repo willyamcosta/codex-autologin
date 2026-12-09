@@ -80,6 +80,21 @@ if enrollment fails, the command reports an error and keeps the saved login
 `codex-autologin 2fa user@example.com` only generates a code from a saved
 secret, it doesn't enable 2fa
 
+### adding a password is optional
+
+passwordless accounts can opt in to adding the password supplied to `add`:
+
+```sh
+codex-autologin add --add-password --password 'new password' user@example.com
+```
+
+the flag also allows `add` to complete a password reset when OpenAI requires
+one during login. Without the flag, the command never adds or resets a password.
+
+if the account already signs in with its password, `--add-password` does not
+change it. If adding a password fails, the completed passwordless login remains
+saved without recording the rejected password.
+
 ## log in to codex
 
 once you've saved an account, it's just

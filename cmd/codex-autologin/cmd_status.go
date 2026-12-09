@@ -80,7 +80,7 @@ func storedAccountHealth(ctx context.Context, store *session.Store, sess session
 	login := func(account session.Session) (session.Session, error) {
 		fmt.Fprintf(os.Stderr, "Account %s session is inactive. Signing in again...\n", account.Email)
 		creds := auth.Credentials{Email: account.Email, Password: account.Password, TOTPSecret: account.TOTPSecret}
-		return runInteractiveLogin(client, creds), nil
+		return runInteractiveLogin(client, creds).session, nil
 	}
 	err := ensureAccountSession(ctx, store, sess, check, login)
 	return health, err

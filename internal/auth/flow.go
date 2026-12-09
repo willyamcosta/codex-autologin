@@ -76,6 +76,12 @@ func (f *Flow) ExpiresAt() time.Time {
 	return f.expiresAt
 }
 
+func (f *Flow) UsedPassword() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.passwordAttempted
+}
+
 func (f *Flow) Cancel() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -141,7 +147,7 @@ func (f *Flow) shouldContinueInOAuth(kind continuationKind) bool {
 		return false
 	}
 	switch kind {
-	case continuationPassword, continuationTOTP, continuationEmailOTP:
+	case continuationPassword, continuationPasswordReset, continuationTOTP, continuationEmailOTP:
 		return true
 	case continuationEmail:
 		return hasPromptLogin(f.authURL)
@@ -235,6 +241,12 @@ func (f *Flow) resumeChallenge(ctx context.Context, res ChallengeResponse) (Outc
 	case ChallengePassword:
 		f.credentials.Password = res.Password
 		return f.advanceCredentials(ctx)
+	case ChallengePasswordReset:
+		if !f.credentials.AddPassword {
+			return Outcome{Challenge: f.challenge}, errors.New("password reset requires explicit consent")
+		}
+		f.credentials.Password = res.Password
+		return f.submitPasswordReset(ctx)
 	case ChallengeTOTP:
 		return f.resumeTOTP(ctx, res)
 	case ChallengeEmailOTP:
@@ -287,7 +299,7 @@ func (f *Flow) completeLoginAndAuthorize(ctx context.Context, target string) (Ou
 		u, _ := url.Parse(target)
 		return f.finish(ctx, u)
 	}
-	if f.authURL != "" && sameOrigin(target, f.protocol.endpoints.Auth) {
+	if sameOrigin(target, f.protocol.endpoints.Auth) {
 		return f.follow(ctx, target)
 	}
 	if err := f.protocol.completeChatGPTSession(ctx, target); err != nil {
@@ -350,7 +362,7 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 		}
 		return f.submitPassword(ctx)
 	case continuationEmailOTP:
-		if f.credentials.Password != "" && !f.passwordAttempted {
+		if f.credentials.Password != "" && !f.passwordAttempted && !f.credentials.AddPassword {
 			f.passwordAttempted = true
 			if next, err := f.protocol.followContinuation(ctx, f.protocol.endpoints.Auth+"/log-in/password"); err == nil && next.kind == continuationPassword {
 				return f.handleContinuationLanding(ctx, next)
@@ -360,6 +372,12 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 			return f.resumeEmailOTP(ctx, ChallengeResponse{Code: f.credentials.Code})
 		}
 		return f.await(ChallengeEmailOTP, InputCode, landing.url.String()), nil
+	case continuationPasswordReset:
+		f.continueURL = landing.url.String()
+		if !f.credentials.AddPassword || f.credentials.Password == "" {
+			return f.await(ChallengePasswordReset, InputPassword, f.continueURL), nil
+		}
+		return f.submitPasswordReset(ctx)
 	case continuationTOTP:
 		f.mfaURL = landing.url
 		if f.protocol.totp != nil {
@@ -372,6 +390,29 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 	default:
 		return Outcome{}, fmt.Errorf("unexpected landing: %v", landing.url)
 	}
+}
+
+func (f *Flow) submitPasswordReset(ctx context.Context) (Outcome, error) {
+	nextURL, err := f.protocol.changePassword(ctx, passwordChangeReset, f.credentials.Password)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if passwordResetSuccessURL(nextURL, f.protocol.endpoints.Auth) {
+		return f.restartAfterPasswordReset(ctx)
+	}
+	return f.completeLoginAndAuthorize(ctx, nextURL)
+}
+
+func (f *Flow) restartAfterPasswordReset(ctx context.Context) (Outcome, error) {
+	f.protocol.resetJar()
+	f.continueURL = ""
+	f.passwordAttempted = false
+	f.challenge = nil
+	if f.authURL == "" {
+		return f.startChatGPTBootstrap(ctx)
+	}
+	f.oauthStarted = false
+	return f.advanceCredentials(ctx)
 }
 
 func (f *Flow) finish(ctx context.Context, callback *url.URL) (Outcome, error) {

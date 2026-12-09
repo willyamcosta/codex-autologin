@@ -1,12 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"codex-autologin/internal/bridge"
 	"codex-autologin/internal/session"
 )
+
+func TestScanPromptDistinguishesBlankInputFromEOF(t *testing.T) {
+	var output bytes.Buffer
+	blank, blankOK := scanPrompt(strings.NewReader("\n"), &output, "Code: ")
+	ended, endedOK := scanPrompt(strings.NewReader(""), &output, "Code: ")
+	if blank != "" || !blankOK || ended != "" || endedOK {
+		t.Fatalf("blank = %q, %v; EOF = %q, %v", blank, blankOK, ended, endedOK)
+	}
+}
 
 func TestResolveAuthURL(t *testing.T) {
 	url1 := resolveAuthURL("https://auth.openai.com/oauth/authorize?test=1", nil)

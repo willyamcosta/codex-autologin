@@ -193,7 +193,7 @@ Options:
   -h, --help               Show this help message
 
 Commands:
-  add [flags] [email]      Save an account; --enable-2fa also enrolls TOTP
+  add [flags] [email]      Save an account; can opt in to password or TOTP setup
   list                     List stored accounts
   delete [email]           Remove an account from storage
   status [email]           Check session cookie health, test login, and show usage
@@ -352,20 +352,29 @@ func selectAccountTTY(accounts []session.Session) string {
 }
 
 func promptTerminalInput(prompt string) string {
+	value, _ := readTerminalInput(prompt)
+	return value
+}
+
+func readTerminalInput(prompt string) (string, bool) {
 	if term.IsTerminal(int(os.Stdin.Fd())) {
-		return promptInput(prompt)
+		return scanPrompt(os.Stdin, os.Stderr, prompt)
 	}
 	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
 	if err != nil {
-		return promptInput(prompt)
+		return scanPrompt(os.Stdin, os.Stderr, prompt)
 	}
 	defer func() { _ = tty.Close() }()
-	_, _ = fmt.Fprint(tty, prompt)
-	scanner := bufio.NewScanner(tty)
+	return scanPrompt(tty, tty, prompt)
+}
+
+func scanPrompt(input io.Reader, output io.Writer, prompt string) (string, bool) {
+	_, _ = fmt.Fprint(output, prompt)
+	scanner := bufio.NewScanner(input)
 	if scanner.Scan() {
-		return strings.TrimSpace(scanner.Text())
+		return strings.TrimSpace(scanner.Text()), true
 	}
-	return ""
+	return "", false
 }
 
 func promptTerminalPassword(prompt string) string {

@@ -22,7 +22,7 @@ func prepareServeSession(ctx context.Context, store *session.Store, email string
 	login := func(account session.Session) (session.Session, error) {
 		fmt.Fprintln(os.Stderr, "Saved session is inactive. Signing in again...")
 		creds := auth.Credentials{Email: account.Email, Password: account.Password, TOTPSecret: account.TOTPSecret}
-		return runInteractiveLogin(client, creds), nil
+		return runInteractiveLogin(client, creds).session, nil
 	}
 	return ensureAccountSession(ctx, store, account, client.CheckSessionHealth, login)
 }

@@ -141,7 +141,7 @@ func TestFlowSuccessfulPasswordLogin(t *testing.T) {
 	client := testAuthClient(exchanges)
 	ctx := context.Background()
 
-	_, outcome, err := client.Start(ctx, testAuthURL, Credentials{
+	flow, outcome, err := client.Start(ctx, testAuthURL, Credentials{
 		Email:    "test@example.test",
 		Password: "secret-password",
 	})
@@ -156,6 +156,9 @@ func TestFlowSuccessfulPasswordLogin(t *testing.T) {
 	}
 	if outcome.State != "state1" {
 		t.Errorf("State = %q, want state1", outcome.State)
+	}
+	if !flow.UsedPassword() {
+		t.Error("completed password login was not recorded")
 	}
 }
 

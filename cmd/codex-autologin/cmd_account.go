@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strings"
@@ -64,15 +63,6 @@ func resolveDeleteEmail(args []string, store *session.Store) string {
 		return ""
 	}
 	return selectAccountTTY(list)
-}
-
-func promptInput(prompt string) string {
-	fmt.Fprint(os.Stderr, prompt)
-	scanner := bufio.NewScanner(os.Stdin)
-	if scanner.Scan() {
-		return strings.TrimSpace(scanner.Text())
-	}
-	return ""
 }
 
 func promptPassword(prompt string) string {

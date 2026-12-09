@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -99,6 +100,14 @@ func resumeNextChallenge(ctx context.Context, flow auth.ResumableFlow, chal *aut
 	case auth.ChallengePassword:
 		if creds.Password == "" {
 			return auth.Outcome{}, fmt.Errorf("password required: %s", chal.Destination)
+		}
+		return flow.Resume(ctx, auth.ChallengeResponse{Password: creds.Password})
+	case auth.ChallengePasswordReset:
+		if !creds.AddPassword {
+			return auth.Outcome{}, errors.New("password reset requires explicit consent")
+		}
+		if creds.Password == "" {
+			return auth.Outcome{}, fmt.Errorf("new password required: %s", chal.Destination)
 		}
 		return flow.Resume(ctx, auth.ChallengeResponse{Password: creds.Password})
 	case auth.ChallengeTOTP:
