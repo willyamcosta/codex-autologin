@@ -125,6 +125,13 @@ func runOAuthBridge(opts cliOptions, args []string, store *session.Store) {
 			}
 			return code, nil
 		},
+		PromptPassword: func(string) (string, error) {
+			password := promptTerminalPassword(fmt.Sprintf("Password for %s: ", email))
+			if password == "" {
+				return "", fmt.Errorf("password required")
+			}
+			return password, nil
+		},
 	}
 	res, err := bridge.Execute(context.Background(), req)
 	if err != nil {
@@ -407,9 +414,6 @@ func resolvePassword(flagVal, email string, store *session.Store) string {
 		if err == nil && found && sess.Password != "" {
 			return sess.Password
 		}
-	}
-	if email != "" {
-		return promptTerminalPassword(fmt.Sprintf("Password for %s: ", email))
 	}
 	return ""
 }

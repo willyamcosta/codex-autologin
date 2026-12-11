@@ -21,12 +21,13 @@ type AuthResult struct {
 }
 
 type Request struct {
-	AuthURL       string
-	Credentials   auth.Credentials
-	Store         *session.Store
-	NoCache       bool
-	Transport     http.RoundTripper
-	PromptEmailOT func(destination string) (string, error)
+	AuthURL        string
+	Credentials    auth.Credentials
+	Store          *session.Store
+	NoCache        bool
+	Transport      http.RoundTripper
+	PromptEmailOT  func(destination string) (string, error)
+	PromptPassword func(destination string) (string, error)
 }
 
 func Execute(ctx context.Context, req Request) (*AuthResult, error) {
@@ -104,10 +105,7 @@ func resumeNextChallenge(ctx context.Context, flow auth.ResumableFlow, chal *aut
 		}
 		return flow.Resume(ctx, auth.ChallengeResponse{Email: creds.Email})
 	case auth.ChallengePassword:
-		if creds.Password == "" {
-			return auth.Outcome{}, fmt.Errorf("password required: %s", chal.Destination)
-		}
-		return flow.Resume(ctx, auth.ChallengeResponse{Password: creds.Password})
+		return resumePasswordChallenge(ctx, flow, chal, req)
 	case auth.ChallengePasswordReset:
 		if !creds.AddPassword {
 			return auth.Outcome{}, errors.New("password reset requires explicit consent")
@@ -138,4 +136,18 @@ func resumeNextChallenge(ctx context.Context, flow auth.ResumableFlow, chal *aut
 	default:
 		return auth.Outcome{}, fmt.Errorf("unsupported challenge: %s", chal.Kind)
 	}
+}
+
+func resumePasswordChallenge(ctx context.Context, flow auth.ResumableFlow, challenge *auth.Challenge, req *Request) (auth.Outcome, error) {
+	if req.Credentials.Password == "" && req.PromptPassword != nil {
+		password, err := req.PromptPassword(challenge.Destination)
+		if err != nil {
+			return auth.Outcome{}, err
+		}
+		req.Credentials.Password = password
+	}
+	if req.Credentials.Password == "" {
+		return auth.Outcome{}, fmt.Errorf("password required: %s", challenge.Destination)
+	}
+	return flow.Resume(ctx, auth.ChallengeResponse{Password: req.Credentials.Password})
 }

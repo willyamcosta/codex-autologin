@@ -39,8 +39,8 @@ func handleAdd(args []string, store *session.Store, opts cliOptions) {
 	client := newAddClient(opts)
 	creds := auth.Credentials{
 		Email:       email,
-		Password:    addOpts.password,
-		TOTPSecret:  addOpts.totpSecret,
+		Password:    resolvePassword(addOpts.password, email, store),
+		TOTPSecret:  resolveTOTP(addOpts.totpSecret, email, store),
 		AddPassword: addOpts.addPassword,
 	}
 	login := runInteractiveLogin(client, creds)
