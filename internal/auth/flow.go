@@ -190,7 +190,7 @@ func (f *Flow) startChatGPTBootstrap(ctx context.Context) (Outcome, error) {
 	}
 	f.continueURL = landingURL
 	if strings.Contains(landingURL, "email-verification") || strings.Contains(landingURL, "email-otp") {
-		return f.awaitEmailOTP(ctx, landingURL)
+		return f.continueEmailLogin(ctx, landingURL)
 	}
 	if strings.Contains(landingURL, "mfa-challenge") {
 		return f.await(ChallengeTOTP, InputCode, landingURL), nil
@@ -366,13 +366,7 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 		}
 		return f.submitPassword(ctx)
 	case continuationEmailOTP:
-		if f.credentials.Password != "" && !f.passwordAttempted && !f.credentials.AddPassword {
-			f.passwordAttempted = true
-			if next, err := f.protocol.followContinuation(ctx, f.protocol.endpoints.Auth+"/log-in/password"); err == nil && next.kind == continuationPassword {
-				return f.handleContinuationLanding(ctx, next)
-			}
-		}
-		return f.awaitEmailOTP(ctx, landing.url.String())
+		return f.continueEmailLogin(ctx, landing.url.String())
 	case continuationPasswordReset:
 		f.continueURL = landing.url.String()
 		if !f.credentials.AddPassword || f.credentials.Password == "" {

@@ -6,6 +6,17 @@ import (
 	"net/http"
 )
 
+func (f *Flow) continueEmailLogin(ctx context.Context, destination string) (Outcome, error) {
+	if f.credentials.Password != "" && !f.passwordAttempted && !f.credentials.AddPassword {
+		f.passwordAttempted = true
+		landing, err := f.protocol.followContinuation(ctx, f.protocol.endpoints.Auth+"/log-in/password")
+		if err == nil && landing.kind == continuationPassword {
+			return f.handleContinuationLanding(ctx, landing)
+		}
+	}
+	return f.awaitEmailOTP(ctx, destination)
+}
+
 func (f *Flow) awaitEmailOTP(ctx context.Context, destination string) (Outcome, error) {
 	if !f.emailCodePrepared {
 		if err := f.protocol.sendPendingEmailOTP(ctx); err != nil {
