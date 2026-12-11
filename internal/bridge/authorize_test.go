@@ -72,6 +72,7 @@ func TestExecuteCachedSessionFastPath(t *testing.T) {
 	store := session.NewStore(filepath.Join(tempDir, "sessions.json"))
 	_ = store.Save(session.Session{
 		Email:        "user@example.test",
+		Password:     "accepted-password",
 		CookieHeader: "auth-session-minimized=valid-tok",
 	})
 
@@ -87,7 +88,7 @@ func TestExecuteCachedSessionFastPath(t *testing.T) {
 	ctx := context.Background()
 	res, err := Execute(ctx, Request{
 		AuthURL:     "https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_123&redirect_uri=http://localhost:1455/auth/callback&state=state_abc",
-		Credentials: auth.Credentials{Email: "user@example.test"},
+		Credentials: auth.Credentials{Email: "user@example.test", Password: "unused-password"},
 		Store:       store,
 		Transport:   tripper,
 	})
@@ -99,6 +100,10 @@ func TestExecuteCachedSessionFastPath(t *testing.T) {
 	}
 	if res.State != "state_abc" {
 		t.Errorf("State = %q, want state_abc", res.State)
+	}
+	stored, found, err := store.Load("user@example.test")
+	if err != nil || !found || stored.Password != "accepted-password" {
+		t.Fatal("cached login replaced the saved password with an unused value")
 	}
 }
 
@@ -157,5 +162,9 @@ func TestExecuteFreshLogin(t *testing.T) {
 	}
 	if res.State != "fresh_state" {
 		t.Errorf("State = %q, want fresh_state", res.State)
+	}
+	stored, found, err := session.NewStore(filepath.Join(tempDir, "sessions.json")).Load("user@example.test")
+	if err != nil || !found || stored.Password != "secret-password" {
+		t.Fatal("successful login did not remember the accepted password")
 	}
 }

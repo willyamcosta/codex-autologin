@@ -69,8 +69,14 @@ func Execute(ctx context.Context, req Request) (*AuthResult, error) {
 		email = outcome.Email
 	}
 	if !req.NoCache && req.Store != nil && outcome.Session != nil && email != "" {
+		password := ""
+		if flow.UsedPassword() {
+			password = flow.Credentials().Password
+		}
 		err := req.Store.Save(session.Session{
 			Email:            email,
+			Password:         password,
+			TOTPSecret:       flow.Credentials().TOTPSecret,
 			CookieHeader:     outcome.Session.CookieHeader,
 			AuthCookieHeader: outcome.Session.AuthCookieHeader,
 			AccessToken:      outcome.Session.AccessToken,
