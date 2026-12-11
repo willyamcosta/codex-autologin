@@ -135,26 +135,38 @@ func (s *Store) Delete(email string) error {
 
 func (s *Store) readData() (dataPayload, error) {
 	raw, err := os.ReadFile(s.path)
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return dataPayload{Accounts: make(map[string]Session)}, err
 	}
 	var data dataPayload
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return dataPayload{}, fmt.Errorf("decode sessions from %s: %w", s.path, err)
+	if err == nil {
+		if err := json.Unmarshal(raw, &data); err != nil {
+			return dataPayload{}, fmt.Errorf("decode sessions from %s: %w", s.path, err)
+		}
 	}
 	if data.Accounts == nil {
 		data.Accounts = make(map[string]Session)
 	}
 	discardLegacyCookies(data.Accounts)
+	if err := s.mergeCredentials(data.Accounts); err != nil {
+		return dataPayload{}, err
+	}
 	return data, nil
 }
 
 func (s *Store) writeData(data dataPayload) error {
-	dir := filepath.Dir(s.path)
+	if err := s.writeCredentials(data.Accounts); err != nil {
+		return err
+	}
+	return writeJSON(s.path, sessionCookiesOnly(data.Accounts))
+}
+
+func writeJSON(path string, value any) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create sessions directory %s: %w", dir, err)
 	}
-	encoded, err := json.MarshalIndent(data, "", "  ")
+	encoded, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode session data: %w", err)
 	}
@@ -174,5 +186,5 @@ func (s *Store) writeData(data dataPayload) error {
 	if err := os.Chmod(tmpName, 0o600); err != nil {
 		return fmt.Errorf("set session file permissions: %w", err)
 	}
-	return os.Rename(tmpName, s.path)
+	return os.Rename(tmpName, path)
 }
