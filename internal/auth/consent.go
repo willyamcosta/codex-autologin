@@ -21,8 +21,12 @@ type sessionSelectResponse struct {
 }
 
 type clientAuthSessionData struct {
-	UnifiedSessions []unifiedSessionEntry `json:"unified_sessions"`
-	Workspaces      []workspaceEntry      `json:"workspaces"`
+	UnifiedSessions       []unifiedSessionEntry `json:"unified_sessions"`
+	Workspaces            []workspaceEntry      `json:"workspaces"`
+	SessionID             string                `json:"session_id"`
+	Email                 string                `json:"email"`
+	EmailSendPending      bool                  `json:"passwordless_email_otp_send_pending"`
+	EmailVerificationMode string                `json:"email_verification_mode"`
 }
 
 type unifiedSessionEntry struct {
@@ -147,7 +151,7 @@ func (f *loginFlow) clientAuthSessionFromCookie() (clientAuthSessionData, bool) 
 			continue
 		}
 		var data clientAuthSessionData
-		if json.Unmarshal(decoded, &data) == nil && (len(data.Workspaces) > 0 || len(data.UnifiedSessions) > 0) {
+		if json.Unmarshal(decoded, &data) == nil && (len(data.Workspaces) > 0 || len(data.UnifiedSessions) > 0 || data.SessionID != "") {
 			return data, true
 		}
 	}

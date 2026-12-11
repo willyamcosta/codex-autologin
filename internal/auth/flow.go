@@ -32,6 +32,7 @@ type Flow struct {
 	expiresAt              time.Time
 	terminal               bool
 	chatGPTCallbackHandled bool
+	emailCodePrepared      bool
 }
 
 func (c *Client) Start(ctx context.Context, authURL string, creds Credentials) (*Flow, Outcome, error) {
@@ -188,7 +189,7 @@ func (f *Flow) startChatGPTBootstrap(ctx context.Context) (Outcome, error) {
 	}
 	f.continueURL = landingURL
 	if strings.Contains(landingURL, "email-verification") || strings.Contains(landingURL, "email-otp") {
-		return f.await(ChallengeEmailOTP, InputCode, landingURL), nil
+		return f.awaitEmailOTP(ctx, landingURL)
 	}
 	if strings.Contains(landingURL, "mfa-challenge") {
 		return f.await(ChallengeTOTP, InputCode, landingURL), nil
@@ -212,7 +213,7 @@ func (f *Flow) submitPassword(ctx context.Context) (Outcome, error) {
 	f.factorID = result.FactorID
 	f.continueURL = result.ContinueURL
 	if strings.Contains(result.ContinueURL, "email-verification") || strings.Contains(result.ContinueURL, "email-otp") {
-		return f.await(ChallengeEmailOTP, InputCode, result.ContinueURL), nil
+		return f.awaitEmailOTP(ctx, result.ContinueURL)
 	}
 	if result.FactorID != "" {
 		return f.advanceMFA(ctx, result)
@@ -369,10 +370,7 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 				return f.handleContinuationLanding(ctx, next)
 			}
 		}
-		if f.credentials.Code != "" {
-			return f.resumeEmailOTP(ctx, ChallengeResponse{Code: f.credentials.Code})
-		}
-		return f.await(ChallengeEmailOTP, InputCode, landing.url.String()), nil
+		return f.awaitEmailOTP(ctx, landing.url.String())
 	case continuationPasswordReset:
 		f.continueURL = landing.url.String()
 		if !f.credentials.AddPassword || f.credentials.Password == "" {
@@ -419,6 +417,7 @@ func (f *Flow) restartAfterPasswordReset(ctx context.Context) (Outcome, error) {
 	f.protocol.resetJar()
 	f.continueURL = ""
 	f.passwordAttempted = false
+	f.emailCodePrepared = false
 	f.challenge = nil
 	if f.authURL == "" {
 		return f.startChatGPTBootstrap(ctx)
