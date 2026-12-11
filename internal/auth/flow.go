@@ -18,19 +18,20 @@ type ResumableFlow interface {
 }
 
 type Flow struct {
-	mu                sync.Mutex
-	client            *Client
-	protocol          *loginFlow
-	credentials       Credentials
-	authURL           string
-	oauthStarted      bool
-	passwordAttempted bool
-	continueURL       string
-	challenge         *Challenge
-	factorID          string
-	mfaURL            *url.URL
-	expiresAt         time.Time
-	terminal          bool
+	mu                     sync.Mutex
+	client                 *Client
+	protocol               *loginFlow
+	credentials            Credentials
+	authURL                string
+	oauthStarted           bool
+	passwordAttempted      bool
+	continueURL            string
+	challenge              *Challenge
+	factorID               string
+	mfaURL                 *url.URL
+	expiresAt              time.Time
+	terminal               bool
+	chatGPTCallbackHandled bool
 }
 
 func (c *Client) Start(ctx context.Context, authURL string, creds Credentials) (*Flow, Outcome, error) {
@@ -347,7 +348,7 @@ func (f *Flow) follow(ctx context.Context, target string) (Outcome, error) {
 func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuationLanding) (Outcome, error) {
 	switch landing.kind {
 	case continuationComplete:
-		return f.finish(ctx, landing.url)
+		return f.finishContinuation(ctx, landing.url)
 	case continuationChooseAccount:
 		return f.finishConsent(ctx, landing.url, landing.body)
 	case continuationEmail:
@@ -390,6 +391,17 @@ func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuati
 	default:
 		return Outcome{}, fmt.Errorf("unexpected landing: %v", landing.url)
 	}
+}
+
+func (f *Flow) finishContinuation(ctx context.Context, target *url.URL) (Outcome, error) {
+	if target == nil || !sameOrigin(target.String(), f.protocol.endpoints.Chat) || target.Path != "/api/auth/callback/openai" {
+		return f.finish(ctx, target)
+	}
+	if f.chatGPTCallbackHandled {
+		return Outcome{}, errors.New("repeated chatgpt session callback")
+	}
+	f.chatGPTCallbackHandled = true
+	return f.completeLoginAndAuthorize(ctx, target.String())
 }
 
 func (f *Flow) submitPasswordReset(ctx context.Context) (Outcome, error) {

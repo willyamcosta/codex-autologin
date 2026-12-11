@@ -280,7 +280,7 @@ func isConsentPage(target *url.URL, authOrigin string) bool {
 		return false
 	}
 	p := target.EscapedPath()
-	return strings.Contains(p, "choose-an-account") || strings.HasPrefix(p, "/sign-in-with-chatgpt/")
+	return strings.Contains(p, "choose-an-account") || strings.HasPrefix(p, "/sign-in-with-chatgpt/") || strings.TrimSuffix(p, "/") == "/workspace"
 }
 
 func (f *loginFlow) continuationNavigationAllowed(_, next *url.URL) bool {
