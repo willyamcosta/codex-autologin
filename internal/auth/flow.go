@@ -25,6 +25,7 @@ type Flow struct {
 	authURL                string
 	oauthStarted           bool
 	passwordAttempted      bool
+	passwordVerified       bool
 	continueURL            string
 	challenge              *Challenge
 	factorID               string
@@ -81,7 +82,7 @@ func (f *Flow) ExpiresAt() time.Time {
 func (f *Flow) UsedPassword() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.passwordAttempted
+	return f.passwordVerified
 }
 
 func (f *Flow) Cancel() {
@@ -210,6 +211,7 @@ func (f *Flow) submitPassword(ctx context.Context) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
+	f.passwordVerified = true
 	f.factorID = result.FactorID
 	f.continueURL = result.ContinueURL
 	if strings.Contains(result.ContinueURL, "email-verification") || strings.Contains(result.ContinueURL, "email-otp") {
@@ -417,6 +419,7 @@ func (f *Flow) restartAfterPasswordReset(ctx context.Context) (Outcome, error) {
 	f.protocol.resetJar()
 	f.continueURL = ""
 	f.passwordAttempted = false
+	f.passwordVerified = false
 	f.emailCodePrepared = false
 	f.challenge = nil
 	if f.authURL == "" {

@@ -34,3 +34,29 @@ func TestFailedPasswordDoesNotReplaceSavedCredential(t *testing.T) {
 		t.Fatal("failed login replaced the accepted password")
 	}
 }
+
+func TestEmailLoginDoesNotSaveUnusedPassword(t *testing.T) {
+	store := session.NewStore(filepath.Join(t.TempDir(), "sessions.json"))
+	if err := store.SaveAccount("user@example.test", "accepted-password", ""); err != nil {
+		t.Fatal(err)
+	}
+	transport := &fakeBridgeTripper{responses: map[string]mockResp{
+		"/oauth/authorize":                 {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
+		"/log-in/password":                 {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
+		"/email-verification":              {status: http.StatusOK},
+		"/sentinel/req":                    {status: http.StatusOK, body: `{"token":"sentinel","proofofwork":{"required":false}}`},
+		"/api/accounts/email-otp/validate": {status: http.StatusOK, body: `{"continue_url":"http://localhost:1455/auth/callback?code=authorization-code&state=test"}`},
+	}}
+	_, err := Execute(context.Background(), Request{
+		AuthURL: testPasswordPromptAuthURL, Store: store, Transport: transport,
+		Credentials:   auth.Credentials{Email: "user@example.test", Password: "unused-password"},
+		PromptEmailOT: func(string) (string, error) { return "123456", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, found, err := store.Load("user@example.test")
+	if err != nil || !found || account.Password != "accepted-password" {
+		t.Fatal("email login replaced the saved password without verifying the new value")
+	}
+}
