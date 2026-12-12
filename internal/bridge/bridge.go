@@ -28,6 +28,7 @@ type Request struct {
 	Transport      http.RoundTripper
 	PromptEmailOT  func(destination string) (string, error)
 	PromptPassword func(destination string) (string, error)
+	PromptTOTP     func(destination string) (string, error)
 }
 
 func Execute(ctx context.Context, req Request) (*AuthResult, error) {
@@ -115,10 +116,7 @@ func resumeNextChallenge(ctx context.Context, flow auth.ResumableFlow, chal *aut
 		}
 		return flow.Resume(ctx, auth.ChallengeResponse{Password: creds.Password})
 	case auth.ChallengeTOTP:
-		if creds.TOTPSecret == "" && creds.Code == "" {
-			return auth.Outcome{}, fmt.Errorf("totp required: %s", chal.Destination)
-		}
-		return flow.Resume(ctx, auth.ChallengeResponse{TOTPSecret: creds.TOTPSecret, Code: creds.Code})
+		return resumeTwoFactorChallenge(ctx, flow, chal, req)
 	case auth.ChallengeEmailOTP:
 		code := creds.Code
 		if code == "" && req.PromptEmailOT != nil {
