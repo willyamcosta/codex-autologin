@@ -171,10 +171,12 @@ func startInteractiveLogin(ctx context.Context, client *auth.Client, creds auth.
 }
 
 func completeInteractiveLogin(ctx context.Context, flow *auth.Flow, outcome auth.Outcome, creds auth.Credentials) (auth.Outcome, auth.Credentials, bool) {
+	phone := &phonePrompter{}
+	defer phone.Close()
 	sawEmailOTP := false
 	for !outcome.Completed() {
 		sawEmailOTP = sawEmailOTP || outcome.Challenge.Kind == auth.ChallengeEmailOTP
-		outcome, creds = stepInteractiveChallenge(ctx, flow, outcome, creds)
+		outcome, creds = stepInteractiveChallenge(ctx, flow, outcome, creds, phone)
 	}
 	return outcome, creds, sawEmailOTP
 }
@@ -195,7 +197,7 @@ func storedSession(outcome auth.Outcome, creds auth.Credentials) session.Session
 	}
 }
 
-func stepInteractiveChallenge(ctx context.Context, flow *auth.Flow, out auth.Outcome, c auth.Credentials) (auth.Outcome, auth.Credentials) {
+func stepInteractiveChallenge(ctx context.Context, flow *auth.Flow, out auth.Outcome, c auth.Credentials, phone *phonePrompter) (auth.Outcome, auth.Credentials) {
 	switch out.Challenge.Kind {
 	case auth.ChallengePassword:
 		return stepPasswordChallenge(ctx, flow, c)
@@ -203,6 +205,8 @@ func stepInteractiveChallenge(ctx context.Context, flow *auth.Flow, out auth.Out
 		return stepEmailOTPChallenge(ctx, flow, c)
 	case auth.ChallengeTOTP:
 		return stepTOTPChallenge(ctx, flow, c)
+	case auth.ChallengePhone, auth.ChallengePhoneOTP:
+		return stepPhoneChallenge(ctx, flow, out.Challenge, c, phone)
 	case auth.ChallengePasswordReset:
 		return stepPasswordResetChallenge(ctx, flow, c)
 	default:

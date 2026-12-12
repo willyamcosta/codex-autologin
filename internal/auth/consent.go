@@ -21,13 +21,18 @@ type sessionSelectResponse struct {
 }
 
 type clientAuthSessionData struct {
-	UnifiedSessions       []unifiedSessionEntry `json:"unified_sessions"`
-	Workspaces            []workspaceEntry      `json:"workspaces"`
-	SessionID             string                `json:"session_id"`
-	Email                 string                `json:"email"`
-	EmailSendPending      bool                  `json:"passwordless_email_otp_send_pending"`
-	EmailVerificationMode string                `json:"email_verification_mode"`
-	PostLoginAddPassword  bool                  `json:"post_login_add_password"`
+	UnifiedSessions             []unifiedSessionEntry `json:"unified_sessions"`
+	Workspaces                  []workspaceEntry      `json:"workspaces"`
+	SessionID                   string                `json:"session_id"`
+	Email                       string                `json:"email"`
+	EmailSendPending            bool                  `json:"passwordless_email_otp_send_pending"`
+	EmailVerificationMode       string                `json:"email_verification_mode"`
+	PostLoginAddPassword        bool                  `json:"post_login_add_password"`
+	PhoneNumber                 string                `json:"phone_number"`
+	SetPhoneNumber              string                `json:"set_phone_number"`
+	PhoneVerificationChannel    PhoneChannel          `json:"phone_verification_channel"`
+	SetPhoneVerificationChannel PhoneChannel          `json:"set_phone_verification_channel"`
+	MultiChannelAllowed         bool                  `json:"multi_channel_allowed"`
 }
 
 type unifiedSessionEntry struct {

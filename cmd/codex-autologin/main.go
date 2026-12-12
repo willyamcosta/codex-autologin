@@ -90,6 +90,8 @@ func dispatchAccountsAlias(args []string, store *session.Store, opts cliOptions)
 }
 
 func runOAuthBridge(opts cliOptions, args []string, store *session.Store) {
+	phone := &phonePrompter{}
+	defer phone.Close()
 	tCfg := resolveTransportConfig(opts)
 	transport, err := buildTransport(tCfg)
 	if err != nil {
@@ -115,10 +117,11 @@ func runOAuthBridge(opts cliOptions, args []string, store *session.Store) {
 			Code:       otp,
 			Workspace:  workspace,
 		},
-		Store:      store,
-		NoCache:    opts.noCache,
-		Transport:  transport,
-		PromptTOTP: promptTwoFactorInput,
+		Store:       store,
+		NoCache:     opts.noCache,
+		Transport:   transport,
+		PromptTOTP:  promptTwoFactorInput,
+		PromptPhone: phone.Prompt,
 		PromptEmailOT: func(dest string) (string, error) {
 			code := promptTerminalInput(fmt.Sprintf("Email OTP for %s (%s): ", email, dest))
 			if code == "" {

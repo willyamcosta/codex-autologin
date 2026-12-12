@@ -34,6 +34,7 @@ type Flow struct {
 	terminal               bool
 	chatGPTCallbackHandled bool
 	emailCodePrepared      bool
+	phone                  *phoneVerificationState
 }
 
 func (c *Client) Start(ctx context.Context, authURL string, creds Credentials) (*Flow, Outcome, error) {
@@ -147,6 +148,9 @@ func (f *Flow) tryAuthorizeURL(ctx context.Context) (Outcome, bool, error) {
 }
 
 func (f *Flow) shouldContinueInOAuth(kind continuationKind) bool {
+	if kind == continuationPhone || kind == continuationPhoneOTP {
+		return true
+	}
 	if f.credentials.Email == "" {
 		return false
 	}
@@ -190,6 +194,9 @@ func (f *Flow) startChatGPTBootstrap(ctx context.Context) (Outcome, error) {
 		return Outcome{}, err
 	}
 	f.continueURL = landingURL
+	if target, err := url.Parse(landingURL); err == nil && phoneLandingKind(target, f.protocol.endpoints.Auth) != continuationUnsupported {
+		return f.follow(ctx, landingURL)
+	}
 	if strings.Contains(landingURL, "email-verification") || strings.Contains(landingURL, "email-otp") {
 		return f.continueEmailLogin(ctx, landingURL)
 	}
@@ -256,6 +263,8 @@ func (f *Flow) resumeChallenge(ctx context.Context, res ChallengeResponse) (Outc
 		return f.resumeTOTP(ctx, res)
 	case ChallengeEmailOTP:
 		return f.resumeEmailOTP(ctx, res)
+	case ChallengePhone, ChallengePhoneOTP:
+		return f.resumePhoneVerification(ctx, res)
 	default:
 		return Outcome{Challenge: f.challenge}, &ChallengeRequiredError{Challenge: *f.challenge}
 	}
@@ -348,6 +357,8 @@ func (f *Flow) follow(ctx context.Context, target string) (Outcome, error) {
 
 func (f *Flow) handleContinuationLanding(ctx context.Context, landing continuationLanding) (Outcome, error) {
 	switch landing.kind {
+	case continuationPhone, continuationPhoneOTP:
+		return f.beginPhoneVerification(ctx, landing)
 	case continuationComplete:
 		return f.finishContinuation(ctx, landing.url)
 	case continuationChooseAccount:

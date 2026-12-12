@@ -29,6 +29,7 @@ type Request struct {
 	PromptEmailOT  func(destination string) (string, error)
 	PromptPassword func(destination string) (string, error)
 	PromptTOTP     func(destination string) (string, error)
+	PromptPhone    func(*auth.Challenge) (auth.ChallengeResponse, error)
 }
 
 func Execute(ctx context.Context, req Request) (*AuthResult, error) {
@@ -117,6 +118,15 @@ func resumeNextChallenge(ctx context.Context, flow auth.ResumableFlow, chal *aut
 		return flow.Resume(ctx, auth.ChallengeResponse{Password: creds.Password})
 	case auth.ChallengeTOTP:
 		return resumeTwoFactorChallenge(ctx, flow, chal, req)
+	case auth.ChallengePhone, auth.ChallengePhoneOTP:
+		if req.PromptPhone == nil {
+			return auth.Outcome{}, errors.New("OpenAI requires phone verification to complete login")
+		}
+		response, err := req.PromptPhone(chal)
+		if err != nil {
+			return auth.Outcome{}, err
+		}
+		return flow.Resume(ctx, response)
 	case auth.ChallengeEmailOTP:
 		code := creds.Code
 		if code == "" && req.PromptEmailOT != nil {

@@ -13,17 +13,22 @@ const (
 	ChallengePasswordReset ChallengeKind = "password_reset"
 	ChallengeEmailOTP      ChallengeKind = "email_otp"
 	ChallengeTOTP          ChallengeKind = "totp"
+	ChallengePhone         ChallengeKind = "phone"
+	ChallengePhoneOTP      ChallengeKind = "phone_otp"
 	ChallengeUnsupported   ChallengeKind = "unsupported"
 )
 
 type ChallengeInput string
 
 const (
-	InputEmail      ChallengeInput = "email"
-	InputPassword   ChallengeInput = "password"
-	InputCode       ChallengeInput = "code"
-	InputTOTPSecret ChallengeInput = "totp_secret"
-	InputResend     ChallengeInput = "resend"
+	InputEmail        ChallengeInput = "email"
+	InputPassword     ChallengeInput = "password"
+	InputCode         ChallengeInput = "code"
+	InputTOTPSecret   ChallengeInput = "totp_secret"
+	InputResend       ChallengeInput = "resend"
+	InputPhone        ChallengeInput = "phone"
+	InputPhoneChannel ChallengeInput = "phone_channel"
+	InputChangePhone  ChallengeInput = "change_phone"
 )
 
 type Credentials struct {
@@ -39,14 +44,19 @@ type Challenge struct {
 	Kind           ChallengeKind
 	AcceptedInputs []ChallengeInput
 	Destination    string
+	Phone          *PhoneChallenge
 }
 
 type ChallengeResponse struct {
-	Email      string
-	Password   string
-	Code       string
-	TOTPSecret string
-	Resend     bool
+	Email        string
+	Password     string
+	Code         string
+	TOTPSecret   string
+	Resend       bool
+	PhoneNumber  string
+	PhoneCountry string
+	PhoneChannel PhoneChannel
+	ChangePhone  bool
 }
 
 type Session struct {

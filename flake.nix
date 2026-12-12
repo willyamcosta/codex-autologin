@@ -19,7 +19,7 @@
         pname = "codex-autologin";
         version = "0.1.0";
         src = self;
-        vendorHash = "sha256-2TMC3So8IwDC88CsEMkbRIZdCHRT/Y+If4Pe2Ocj630=";
+        vendorHash = "sha256-ukZRovSQkiOq4t6bsOTHRCcNRvkAZroC31PrhyJ8dW8=";
 
         subPackages = ["cmd/codex-autologin"];
         ldflags = ["-s" "-w"];

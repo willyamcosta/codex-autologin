@@ -70,6 +70,19 @@ if you already have 2fa, enter a current code (verifies once without
 saving a secret) or paste your totp secret (base32 or `otpauth://`)
 to generate future codes automatically
 
+### phone verification
+
+when openai requires a phone number, choose a country by name or code,
+enter `list` to see available countries, or paste a number with its
+international `+` prefix
+
+choose sms or whatsapp from the available delivery methods
+
+at the phone-code prompt, use `resend`, `change`, `sms`, `whatsapp`, or
+`cancel`; rejected numbers and codes keep the login open for correction
+
+this works during both `add` and the normal codex login
+
 ### enabling 2fa
 
 ```sh

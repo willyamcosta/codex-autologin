@@ -201,6 +201,8 @@ const (
 	continuationTOTP
 	continuationPasswordReset
 	continuationChooseAccount
+	continuationPhone
+	continuationPhoneOTP
 	continuationUnsupported
 )
 
@@ -232,6 +234,9 @@ func classifyAuthLanding(resp *http.Response, body []byte, authOrigin string) (c
 		}
 	}
 	reqURL := resp.Request.URL
+	if kind := phoneLandingKind(reqURL, authOrigin); kind != continuationUnsupported {
+		return continuationLanding{kind: kind, url: reqURL, body: body}, nil
+	}
 	if isCallbackURL(reqURL) {
 		return continuationLanding{kind: continuationComplete, url: reqURL}, nil
 	}
