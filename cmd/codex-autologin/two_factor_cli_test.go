@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"codex-autologin/internal/auth"
 	"codex-autologin/internal/session"
 )
 
@@ -29,14 +30,24 @@ func TestTwoFactorCLIHelper(t *testing.T) {
 }
 
 func TestTwoFactorCLIPrompt(t *testing.T) {
-	for _, input := range []string{"123456\n", "", "654321\n"} {
-		t.Run(map[string]string{"123456\n": "accepted", "": "input ended", "654321\n": "rejected"}[input], func(t *testing.T) {
-			checkTwoFactorCLI(t, input)
+	for _, tc := range []struct {
+		name, input, secret string
+		accepted            bool
+	}{
+		{name: "accepted code", input: "123456\n", accepted: true},
+		{name: "input ended"},
+		{name: "rejected code", input: "654321\n"},
+		{name: "secret", input: "JBSWY3DPEHPK3PXP\n", secret: "JBSWY3DPEHPK3PXP", accepted: true},
+		{name: "secret link", input: "otpauth://totp/Test?secret=JBSWY3DPEHPK3PXP\n", secret: "otpauth://totp/Test?secret=JBSWY3DPEHPK3PXP", accepted: true},
+		{name: "invalid secret", input: "invalid-input!\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkTwoFactorCLI(t, tc.input, tc.secret, tc.accepted)
 		})
 	}
 }
 
-func checkTwoFactorCLI(t *testing.T, input string) {
+func checkTwoFactorCLI(t *testing.T, input, secret string, wantSuccess bool) {
 	t.Helper()
 	dir := t.TempDir()
 	var notified atomic.Bool
@@ -45,16 +56,28 @@ func checkTwoFactorCLI(t *testing.T, input string) {
 	}))
 	t.Cleanup(listener.Close)
 	callback := listener.URL + "/auth/callback?code=test-code&state=test-state"
-	proxy := startTwoFactorTestProxy(t, twoFactorTestHandler(callback))
+	proxy := startTwoFactorTestProxy(t, twoFactorTestHandler(callback, secret))
 	authURL := "https://auth.openai.com/oauth/authorize?response_type=code&client_id=test&state=test-state&redirect_uri=" + url.QueryEscape(listener.URL+"/auth/callback")
 	output, err := runTwoFactorCLI(t, dir, proxy, authURL, input)
-	wantSuccess := input == "123456\n"
-	if !strings.Contains(output, "2FA code: ") || (err == nil) != wantSuccess || notified.Load() != wantSuccess {
+	if !strings.Contains(output, "2FA code or secret: ") || (err == nil) != wantSuccess || notified.Load() != wantSuccess {
 		t.Fatalf("unexpected command result: error %v, callback %v, output %q", err, notified.Load(), output)
 	}
-	_, found, loadErr := session.NewStore(filepath.Join(dir, "sessions.json")).Load("user@example.test")
+	stored, found, loadErr := session.NewStore(filepath.Join(dir, "sessions.json")).Load("user@example.test")
 	if loadErr != nil || found != wantSuccess {
 		t.Fatalf("saved login %v, error %v", found, loadErr)
+	}
+	if wantSuccess && stored.TOTPSecret != secret {
+		t.Fatal("successful login did not save the entered secret")
+	}
+	if secret != "" {
+		if strings.Contains(output, secret) {
+			t.Fatal("secret appeared in command output")
+		}
+		notified.Store(false)
+		output, err = runTwoFactorCLI(t, dir, proxy, authURL, "")
+		if err != nil || strings.Contains(output, "2FA code or secret: ") || !notified.Load() {
+			t.Fatalf("saved secret was not reused: %v, output %q", err, output)
+		}
 	}
 }
 
@@ -71,7 +94,7 @@ func runTwoFactorCLI(t *testing.T, dir, proxy, authURL, input string) (string, e
 	return string(output), err
 }
 
-func twoFactorTestHandler(callback string) http.Handler {
+func twoFactorTestHandler(callback, secret string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -80,7 +103,7 @@ func twoFactorTestHandler(callback string) http.Handler {
 		case "/mfa-challenge/test-factor":
 			_, _ = w.Write([]byte("{}"))
 		case "/api/accounts/mfa/verify":
-			answerTwoFactorTest(w, r, callback)
+			answerTwoFactorTest(w, r, callback, secret)
 		case "/api/auth/session":
 			_, _ = w.Write([]byte(`{"accessToken":"test-token"}`))
 		default:
@@ -89,13 +112,29 @@ func twoFactorTestHandler(callback string) http.Handler {
 	})
 }
 
-func answerTwoFactorTest(w http.ResponseWriter, r *http.Request, callback string) {
+func answerTwoFactorTest(w http.ResponseWriter, r *http.Request, callback, secret string) {
 	var submitted struct {
 		Code string `json:"code"`
 	}
-	if json.NewDecoder(r.Body).Decode(&submitted) != nil || submitted.Code != "123456" {
+	if json.NewDecoder(r.Body).Decode(&submitted) != nil || !validTwoFactorTestCode(submitted.Code, secret) {
 		http.Error(w, "invalid test code", http.StatusUnauthorized)
 		return
 	}
 	_, _ = fmt.Fprintf(w, `{"continue_url":%q}`, callback)
+}
+
+func validTwoFactorTestCode(code, secret string) bool {
+	if secret == "" {
+		return code == "123456"
+	}
+	cfg, err := auth.ParseTOTP(secret)
+	if err != nil {
+		return false
+	}
+	for _, offset := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
+		if code == cfg.CodeAt(time.Now().Add(offset)) {
+			return true
+		}
+	}
+	return false
 }

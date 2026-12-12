@@ -261,16 +261,9 @@ func (f *Flow) resumeChallenge(ctx context.Context, res ChallengeResponse) (Outc
 }
 
 func (f *Flow) resumeTOTP(ctx context.Context, res ChallengeResponse) (Outcome, error) {
-	code := strings.TrimSpace(res.Code)
-	if code == "" && res.TOTPSecret != "" {
-		cfg, err := parseTOTP(res.TOTPSecret)
-		if err != nil {
-			return Outcome{}, err
-		}
-		code = cfg.CodeAt(f.protocol.now())
-	}
-	if code == "" {
-		return Outcome{Challenge: f.challenge}, errors.New("totp code required")
+	code, cfg, err := f.protocol.codeForTOTPResponse(res)
+	if err != nil {
+		return Outcome{Challenge: f.challenge}, err
 	}
 	factorID := f.factorID
 	if factorID == "" && f.mfaURL != nil {
@@ -279,6 +272,10 @@ func (f *Flow) resumeTOTP(ctx context.Context, res ChallengeResponse) (Outcome, 
 	nextURL, err := f.protocol.verifyTOTP(ctx, factorID, code, f.continueURL)
 	if err != nil {
 		return Outcome{}, err
+	}
+	if cfg != nil {
+		f.credentials.TOTPSecret = res.TOTPSecret
+		f.protocol.totp = cfg
 	}
 	return f.completeLoginAndAuthorize(ctx, nextURL)
 }

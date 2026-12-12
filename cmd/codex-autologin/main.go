@@ -118,7 +118,7 @@ func runOAuthBridge(opts cliOptions, args []string, store *session.Store) {
 		Store:      store,
 		NoCache:    opts.noCache,
 		Transport:  transport,
-		PromptTOTP: promptTwoFactorCode,
+		PromptTOTP: promptTwoFactorInput,
 		PromptEmailOT: func(dest string) (string, error) {
 			code := promptTerminalInput(fmt.Sprintf("Email OTP for %s (%s): ", email, dest))
 			if code == "" {

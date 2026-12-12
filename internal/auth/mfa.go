@@ -57,3 +57,17 @@ func (f *loginFlow) decodeMFAResponse(req *http.Request) (string, error) {
 	}
 	return decoded.ContinueURL, nil
 }
+
+func (f *loginFlow) codeForTOTPResponse(response ChallengeResponse) (string, *totpConfig, error) {
+	if code := strings.TrimSpace(response.Code); code != "" {
+		return code, nil, nil
+	}
+	cfg, err := parseTOTP(response.TOTPSecret)
+	if err != nil {
+		return "", nil, err
+	}
+	if cfg == nil {
+		return "", nil, fmt.Errorf("2FA code or secret is required")
+	}
+	return cfg.CodeAt(f.now()), cfg, nil
+}
