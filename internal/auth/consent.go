@@ -27,6 +27,7 @@ type clientAuthSessionData struct {
 	Email                 string                `json:"email"`
 	EmailSendPending      bool                  `json:"passwordless_email_otp_send_pending"`
 	EmailVerificationMode string                `json:"email_verification_mode"`
+	PostLoginAddPassword  bool                  `json:"post_login_add_password"`
 }
 
 type unifiedSessionEntry struct {

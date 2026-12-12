@@ -32,7 +32,14 @@ func (f *Flow) awaitEmailOTP(ctx context.Context, destination string) (Outcome, 
 
 func (f *loginFlow) sendPendingEmailOTP(ctx context.Context) error {
 	state, ok := f.clientAuthSessionFromCookie()
-	if !ok || !state.EmailSendPending || state.SessionID == "" || state.Email == "" {
+	if !ok {
+		serverState, err := f.fetchClientAuthSession(ctx, f.endpoints.Auth+"/email-verification")
+		if err != nil {
+			return err
+		}
+		state = *serverState
+	}
+	if !state.EmailSendPending || state.SessionID == "" || state.Email == "" {
 		return nil
 	}
 	mode := state.EmailVerificationMode

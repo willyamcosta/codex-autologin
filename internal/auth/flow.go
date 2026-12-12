@@ -46,6 +46,7 @@ func (c *Client) Start(ctx context.Context, authURL string, creds Credentials) (
 	if err != nil {
 		return nil, Outcome{}, err
 	}
+	protocol.passwordSetupRequested = creds.AddPassword && authURL == ""
 	flow := &Flow{
 		client:      c,
 		protocol:    protocol,
@@ -396,11 +397,15 @@ func (f *Flow) finishContinuation(ctx context.Context, target *url.URL) (Outcome
 }
 
 func (f *Flow) submitPasswordReset(ctx context.Context) (Outcome, error) {
-	nextURL, err := f.protocol.changePassword(ctx, passwordChangeReset, f.credentials.Password)
+	kind, err := f.requestedPasswordChange(ctx)
 	if err != nil {
 		return Outcome{}, err
 	}
-	if passwordResetSuccessURL(nextURL, f.protocol.endpoints.Auth) {
+	nextURL, err := f.protocol.changePassword(ctx, kind, f.credentials.Password)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if kind == passwordChangeAdd || passwordResetSuccessURL(nextURL, f.protocol.endpoints.Auth) {
 		return f.restartAfterPasswordReset(ctx)
 	}
 	return f.completeLoginAndAuthorize(ctx, nextURL)
@@ -408,6 +413,9 @@ func (f *Flow) submitPasswordReset(ctx context.Context) (Outcome, error) {
 
 func (f *Flow) restartAfterPasswordReset(ctx context.Context) (Outcome, error) {
 	f.protocol.resetJar()
+	f.protocol.passwordSetupRequested = false
+	f.credentials.AddPassword = false
+	f.credentials.Code = ""
 	f.continueURL = ""
 	f.passwordAttempted = false
 	f.passwordVerified = false

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -62,8 +63,9 @@ func workspaceEmailLoginExchanges(authURL string) []fakeExchange {
 }
 
 func workspaceEmailVerificationExchanges() []fakeExchange {
+	cookie := base64.RawURLEncoding.EncodeToString([]byte(`{"session_id":"test-session","email":"user@example.test"}`))
 	return []fakeExchange{
-		{method: http.MethodGet, path: "/email-verification", status: http.StatusOK},
+		{method: http.MethodGet, path: "/email-verification", status: http.StatusOK, headers: map[string]string{"Set-Cookie": "oai-client-auth-session=" + cookie + "; Path=/; Secure; HttpOnly"}},
 		{method: http.MethodPost, path: "/backend-api/sentinel/req", status: http.StatusOK, response: `{"token":"sentinel","proofofwork":{"required":false}}`},
 		{method: http.MethodPost, path: "/api/accounts/email-otp/validate", status: http.StatusOK, response: `{"continue_url":"https://auth.openai.com/workspace?auth_page=test"}`},
 		{method: http.MethodGet, path: "/workspace", status: http.StatusOK},

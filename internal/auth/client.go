@@ -72,13 +72,14 @@ func (c *Client) PopulateCookies(origin, cookieHeader string) error {
 }
 
 type loginFlow struct {
-	http        *http.Client
-	jar         http.CookieJar
-	endpoints   endpointSet
-	environment sentinel.Environment
-	deviceID    string
-	totp        *totpConfig
-	now         func() time.Time
+	http                   *http.Client
+	jar                    http.CookieJar
+	endpoints              endpointSet
+	environment            sentinel.Environment
+	deviceID               string
+	totp                   *totpConfig
+	now                    func() time.Time
+	passwordSetupRequested bool
 }
 
 func (c *Client) newFlow() (*loginFlow, error) {

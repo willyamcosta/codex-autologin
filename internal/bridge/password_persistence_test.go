@@ -41,11 +41,12 @@ func TestEmailLoginDoesNotSaveUnusedPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	transport := &fakeBridgeTripper{responses: map[string]mockResp{
-		"/oauth/authorize":                 {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
-		"/log-in/password":                 {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
-		"/email-verification":              {status: http.StatusOK},
-		"/sentinel/req":                    {status: http.StatusOK, body: `{"token":"sentinel","proofofwork":{"required":false}}`},
-		"/api/accounts/email-otp/validate": {status: http.StatusOK, body: `{"continue_url":"http://localhost:1455/auth/callback?code=authorization-code&state=test"}`},
+		"/oauth/authorize":                       {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
+		"/log-in/password":                       {status: http.StatusFound, location: "https://auth.openai.com/email-verification"},
+		"/email-verification":                    {status: http.StatusOK},
+		"/api/accounts/client_auth_session_dump": {status: http.StatusOK, body: `{"client_auth_session":{"session_id":"test-session","email":"user@example.test"}}`},
+		"/sentinel/req":                          {status: http.StatusOK, body: `{"token":"sentinel","proofofwork":{"required":false}}`},
+		"/api/accounts/email-otp/validate":       {status: http.StatusOK, body: `{"continue_url":"http://localhost:1455/auth/callback?code=authorization-code&state=test"}`},
 	}}
 	_, err := Execute(context.Background(), Request{
 		AuthURL: testPasswordPromptAuthURL, Store: store, Transport: transport,

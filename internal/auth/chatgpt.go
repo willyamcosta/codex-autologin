@@ -126,6 +126,9 @@ func (f *loginFlow) buildSignInRequest(ctx context.Context, csrfToken, email str
 		"prompt":                  {"login"},
 		"screen_hint":             {"login"},
 	}
+	if f.passwordSetupRequested {
+		q.Set("post_login_add_password", "true")
+	}
 	target := f.endpoints.Chat + "/api/auth/signin/openai?" + q.Encode()
 	form := url.Values{
 		"callbackUrl": {f.endpoints.Chat + "/"},
