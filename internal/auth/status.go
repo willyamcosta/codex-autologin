@@ -39,7 +39,7 @@ type SessionHealth struct {
 	Usage          *UsageStats `json:"usage,omitempty"`
 	CodexUsage     string      `json:"codex_usage,omitempty"`
 	CookieHeader   string      `json:"-"`
-	InactiveReason string      `json:"-"`
+	InactiveReason string      `json:"inactive_reason,omitempty"`
 }
 
 type authSessionResp struct {

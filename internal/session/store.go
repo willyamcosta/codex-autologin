@@ -14,16 +14,25 @@ import (
 var ErrMultipleAccounts = errors.New("multiple accounts stored; specify account email")
 
 type Session struct {
-	Email            string    `json:"email"`
-	Password         string    `json:"password,omitempty"`
-	TOTPSecret       string    `json:"totp_secret,omitempty"`
-	CookieHeader     string    `json:"cookie_header,omitempty"`
-	AuthCookieHeader string    `json:"auth_cookie_header,omitempty"`
-	CookieVersion    int       `json:"cookie_version,omitempty"`
-	AccessToken      string    `json:"access_token,omitempty"`
-	SessionToken     string    `json:"session_token,omitempty"`
-	ExpiresAt        time.Time `json:"expires_at,omitempty"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	Email            string             `json:"email"`
+	Password         string             `json:"password,omitempty"`
+	TOTPSecret       string             `json:"totp_secret,omitempty"`
+	CookieHeader     string             `json:"cookie_header,omitempty"`
+	AuthCookieHeader string             `json:"auth_cookie_header,omitempty"`
+	CookieVersion    int                `json:"cookie_version,omitempty"`
+	AccessToken      string             `json:"access_token,omitempty"`
+	SessionToken     string             `json:"session_token,omitempty"`
+	ExpiresAt        time.Time          `json:"expires_at,omitempty"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	KnownWorkspaces  []string           `json:"known_workspaces,omitempty"`
+	WorkspaceDetails []WorkspaceDetails `json:"workspace_details,omitempty"`
+}
+
+type WorkspaceDetails struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	Name     string `json:"name,omitempty"`
+	PlanType string `json:"plan_type,omitempty"`
 }
 
 type dataPayload struct {
@@ -101,6 +110,41 @@ func (s *Store) SaveAccount(email, password, totpSecret string) error {
 		account.Password = password
 		account.TOTPSecret = totpSecret
 		account.UpdatedAt = time.Now().UTC()
+		accounts[normalized] = account
+	})
+}
+
+func (s *Store) MarkWorkspaceSeen(email, workspace string) error {
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	if normalized == "" || workspace == "" {
+		return errors.New("account and workspace are required")
+	}
+	return s.updateAccounts(func(accounts map[string]Session) {
+		account, found := accounts[normalized]
+		if !found {
+			return
+		}
+		for _, known := range account.KnownWorkspaces {
+			if known == workspace {
+				return
+			}
+		}
+		account.KnownWorkspaces = append(account.KnownWorkspaces, workspace)
+		accounts[normalized] = account
+	})
+}
+
+func (s *Store) SaveWorkspaceDetails(email string, details []WorkspaceDetails) error {
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	if normalized == "" {
+		return errors.New("account email is required")
+	}
+	return s.updateAccounts(func(accounts map[string]Session) {
+		account, found := accounts[normalized]
+		if !found {
+			return
+		}
+		account.WorkspaceDetails = append([]WorkspaceDetails(nil), details...)
 		accounts[normalized] = account
 	})
 }

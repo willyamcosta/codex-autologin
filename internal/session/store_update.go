@@ -39,6 +39,8 @@ func (s *Store) lockAccounts() (*flock.Flock, error) {
 }
 
 func preserveAccountSecrets(account, existing Session) Session {
+	account.KnownWorkspaces = existing.KnownWorkspaces
+	account.WorkspaceDetails = existing.WorkspaceDetails
 	if account.Password == "" {
 		account.Password = existing.Password
 	}

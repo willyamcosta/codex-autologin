@@ -32,7 +32,9 @@ func handleStatus(args []string, store *session.Store, opts cliOptions) {
 	}
 	targetEmail := resolveStatusTarget(fs.Args(), opts)
 	if targetEmail != "" {
-		checkSingleAccountStatus(targetEmail, store, opts)
+		if !checkSingleAccountStatus(targetEmail, store, opts) {
+			os.Exit(1)
+		}
 		return
 	}
 	accounts, err := store.List()
@@ -40,11 +42,17 @@ func handleStatus(args []string, store *session.Store, opts cliOptions) {
 		fmt.Fprintln(os.Stderr, "No stored accounts.")
 		return
 	}
+	allHealthy := true
 	for i, a := range accounts {
 		if i > 0 {
 			fmt.Println()
 		}
-		checkSingleAccountStatus(a.Email, store, opts)
+		if !checkSingleAccountStatus(a.Email, store, opts) {
+			allHealthy = false
+		}
+	}
+	if !allHealthy {
+		os.Exit(1)
 	}
 }
 
@@ -55,19 +63,20 @@ func resolveStatusTarget(args []string, opts cliOptions) string {
 	return strings.TrimSpace(opts.email)
 }
 
-func checkSingleAccountStatus(email string, store *session.Store, opts cliOptions) {
+func checkSingleAccountStatus(email string, store *session.Store, opts cliOptions) bool {
 	sess, found, err := store.Load(email)
 	if err != nil || !found {
 		fmt.Fprintf(os.Stderr, "error: account %q not found in store\n", email)
-		return
+		return false
 	}
 	client := buildStatusClient(opts)
 	health, err := storedAccountHealth(context.Background(), store, sess, client)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		return
+		return false
 	}
 	printHealthyStatus(email, health, opts.jsonOutput)
+	return health.Active
 }
 
 func storedAccountHealth(ctx context.Context, store *session.Store, sess session.Session, client *auth.Client) (auth.SessionHealth, error) {

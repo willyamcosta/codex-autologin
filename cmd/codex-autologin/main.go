@@ -22,20 +22,21 @@ import (
 )
 
 type cliOptions struct {
-	authURL     string
-	email       string
-	password    string
-	totpSecret  string
-	otpCode     string
-	workspace   string
-	sessionFile string
-	noCache     bool
-	jsonOutput  bool
-	rawOutput   bool
-	codeOnly    bool
-	proxy       string
-	insecure    bool
-	caCert      string
+	authURL      string
+	email        string
+	password     string
+	totpSecret   string
+	otpCode      string
+	workspace    string
+	sessionFile  string
+	noCache      bool
+	freshSession bool
+	jsonOutput   bool
+	rawOutput    bool
+	codeOnly     bool
+	proxy        string
+	insecure     bool
+	caCert       string
 }
 
 func main() {
@@ -117,11 +118,12 @@ func runOAuthBridge(opts cliOptions, args []string, store *session.Store) {
 			Code:       otp,
 			Workspace:  workspace,
 		},
-		Store:       store,
-		NoCache:     opts.noCache,
-		Transport:   transport,
-		PromptTOTP:  promptTwoFactorInput,
-		PromptPhone: phone.Prompt,
+		Store:        store,
+		NoCache:      opts.noCache,
+		FreshSession: opts.freshSession,
+		Transport:    transport,
+		PromptTOTP:   promptTwoFactorInput,
+		PromptPhone:  phone.Prompt,
 		PromptEmailOT: func(dest string) (string, error) {
 			code := promptTerminalInput(fmt.Sprintf("Email OTP for %s (%s): ", email, dest))
 			if code == "" {
@@ -162,6 +164,7 @@ func parseFlags() (cliOptions, string, []string) {
 	flag.StringVar(&opts.workspace, "w", "", "Alias for --workspace")
 	flag.StringVar(&opts.sessionFile, "session-file", "", "Custom path for persistent session storage")
 	flag.BoolVar(&opts.noCache, "no-cache", false, "Disable reading or writing cached session")
+	flag.BoolVar(&opts.freshSession, "fresh-session", false, "Ignore saved cookies and save the new session")
 	flag.BoolVar(&opts.jsonOutput, "json", false, "Output auth response as structured JSON")
 	flag.BoolVar(&opts.rawOutput, "raw", false, "Print raw callback URL to stdout")
 	flag.BoolVar(&opts.codeOnly, "code", false, "Print only authorization code to stdout")
@@ -195,6 +198,7 @@ Options:
   -w, --workspace <ws>     Workspace ID, kind (personal/team), or name
       --session-file <f>   Custom path for sessions.json
       --no-cache           Bypass cached sessions and force fresh login
+      --fresh-session      Ignore saved cookies and save the new session
       --code               Print only authorization code to stdout
       --raw                Print raw callback URL to stdout
       --json               Output auth response as structured JSON

@@ -25,6 +25,7 @@ type Request struct {
 	Credentials    auth.Credentials
 	Store          *session.Store
 	NoCache        bool
+	FreshSession   bool
 	Transport      http.RoundTripper
 	PromptEmailOT  func(destination string) (string, error)
 	PromptPassword func(destination string) (string, error)
@@ -44,7 +45,7 @@ func Execute(ctx context.Context, req Request) (*AuthResult, error) {
 	env := sentinel.DefaultEnvironment("https://auth.openai.com", DefaultUserAgent)
 	client := auth.NewClientWithTransport(transport, env)
 
-	if !req.NoCache && req.Store != nil {
+	if !req.NoCache && !req.FreshSession && req.Store != nil {
 		cached, found, err := req.Store.Load(req.Credentials.Email)
 		if err != nil {
 			return nil, fmt.Errorf("load saved session: %w", err)

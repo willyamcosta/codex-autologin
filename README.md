@@ -154,3 +154,24 @@ on linux that's usually `~/.config/codex-autologin/sessions.json`, or
 under `XDG_CONFIG_HOME` if set
 
 to use another file, put `--session-file <path>` before the command
+
+## cliproxyapi plugin
+
+plugin for cliproxyapi, serve as both a frontend for codex-autologin and as integraton for it
+the plugin uses `codex-autologin` executable on `PATH` and reads the saved accounts.
+
+```sh
+go build -buildmode=c-shared -o codex-autologin.so ./cmd/cliproxyapi-plugin
+install -Dm644 codex-autologin.so /path/to/cliproxyapi/plugins/codex-autologin.so
+```
+
+cliproxyapi's `config.yaml`:
+
+```yaml
+plugins:
+  enabled: true
+  dir: /path/to/cliproxyapi/plugins
+  configs:
+    codex-autologin:
+      enabled: true
+```
