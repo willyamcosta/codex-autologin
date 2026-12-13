@@ -157,8 +157,19 @@ to use another file, put `--session-file <path>` before the command
 
 ## cliproxyapi plugin
 
-plugin for cliproxyapi, serve as both a frontend for codex-autologin and as integraton for it
-the plugin uses `codex-autologin` executable on `PATH` and reads the saved accounts.
+the plugin adds codex-autologin account management to cliproxyapi's management api, under
+`/v8/management/codex-autologin/`. it's only the backend: it runs the `codex-autologin`
+executable (on `PATH`, or the `executable` plugin setting) and reads the saved accounts.
+
+it needs two forks:
+
+- [`fix/plugin-v8-management-routes`](https://github.com/willyamcosta/CLIProxyAPI/tree/fix/plugin-v8-management-routes)
+  of willyamcosta/CLIProxyAPI, because upstream cliproxyapi doesn't serve plugin routes
+  under `/v8/management`
+- [`feat/codex-autologin-accounts`](https://github.com/willyamcosta/Cli-Proxy-API-Management-Center/tree/feat/codex-autologin-accounts)
+  of willyamcosta/Cli-Proxy-API-Management-Center, the management panel with the codex
+  accounts page. its [releases](https://github.com/willyamcosta/Cli-Proxy-API-Management-Center/releases)
+  ship it as `management.html`; point cliproxyapi at them with `panel-github-repository`
 
 ```sh
 go build -buildmode=c-shared -o codex-autologin.so ./cmd/cliproxyapi-plugin
@@ -168,6 +179,8 @@ install -Dm644 codex-autologin.so /path/to/cliproxyapi/plugins/codex-autologin.s
 cliproxyapi's `config.yaml`:
 
 ```yaml
+management:
+  panel-github-repository: "https://github.com/willyamcosta/Cli-Proxy-API-Management-Center"
 plugins:
   enabled: true
   dir: /path/to/cliproxyapi/plugins
